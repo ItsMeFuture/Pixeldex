@@ -900,7 +900,7 @@ class Shop(commands.Cog):
     @app_commands.command(name="daily", description="Claim your daily reward and build your streak.")
     @app_commands.describe(ephemeral="Whether to hide the result from others")
     async def daily(self, interaction: discord.Interaction["BallsDexBot"], ephemeral: bool = False):
-        await interaction.response.defer(thinking=True)
+        await interaction.response.defer(thinking=True, ephemeral=ephemeral)
 
         player, _ = await Player.get_or_create(discord_id=interaction.user.id)
         daily, _ = await PlayerDaily.get_or_create(
