@@ -135,7 +135,7 @@ async def _ensure_rotation(section: ShopSection) -> ShopRotation:
         or _now() - rotation.started_at >= timedelta(hours=section.rotation_hours)
     )
     if needs_reroll:
-        size = min(section.rotation_size, GRID_SLOTS, len(pool))
+        size = min(section.rotation_size, len(pool))  # removed GRID_SLOTS cap
         chosen_ids = [i.pk for i in random.sample(pool, size)] if pool else []
         if rotation:
             rotation.item_ids = chosen_ids
@@ -148,22 +148,23 @@ async def _ensure_rotation(section: ShopSection) -> ShopRotation:
 
 async def num_pages(section: ShopSection) -> int:
     if section.is_rotating:
-        return 1
+        rotation = await _ensure_rotation(section)
+        return max(1, math.ceil(len(rotation.item_ids) / GRID_SLOTS))
     pool_count = await ShopItem.filter(section=section, enabled=True).count()
     return max(1, math.ceil(pool_count / GRID_SLOTS))
-
 
 async def get_page_items(section: ShopSection, page: int) -> list[ShopItem]:
     if section.is_rotating:
         rotation = await _ensure_rotation(section)
         pool = await _get_pool(section)
         by_id = {i.pk: i for i in pool}
-        return [by_id[i] for i in rotation.item_ids if i in by_id]
+        items = [by_id[i] for i in rotation.item_ids if i in by_id]
+        start = page * GRID_SLOTS
+        return items[start:start + GRID_SLOTS]
 
     pool = await _get_pool(section)
     start = page * GRID_SLOTS
     return pool[start:start + GRID_SLOTS]
-
 
 async def _purchase_scope_start(item: ShopItem) -> datetime | None:
     section = item.section if isinstance(item.section, ShopSection) else await item.section
