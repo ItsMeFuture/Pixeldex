@@ -127,35 +127,45 @@ async def _rotation_for(section: ShopSection) -> ShopRotation | None:
     return await ShopRotation.get_or_none(section=section)
 
 
-async def _ensure_rotation(section: ShopSection) -> ShopRotation:
+async def _ensure_rotation(section: ShopSection, force: bool = False) -> tuple[ShopRotation, bool]:
     pool = await _get_pool(section)
     rotation = await _rotation_for(section)
-    needs_reroll = (
+    needs_reroll = force or (
         rotation is None
         or _now() - rotation.started_at >= timedelta(hours=section.rotation_hours)
     )
+    was_rerolled = False
     if needs_reroll:
-        size = min(section.rotation_size, len(pool))  # removed GRID_SLOTS cap
-        chosen_ids = [i.pk for i in random.sample(pool, size)] if pool else []
+        pinned = [i for i in pool if getattr(i, 'is_pinned', False)]
+        non_pinned = [i for i in pool if not getattr(i, 'is_pinned', False)]
+        
+        # Pinned items always appear; fill remaining slots randomly
+        chosen = pinned[:section.rotation_size]
+        remaining_slots = section.rotation_size - len(chosen)
+        if remaining_slots > 0 and non_pinned:
+            chosen += random.sample(non_pinned, min(remaining_slots, len(non_pinned)))
+        
+        chosen_ids = [i.pk for i in chosen]
         if rotation:
             rotation.item_ids = chosen_ids
             await rotation.save(update_fields=("item_ids", "started_at"))
         else:
             rotation = await ShopRotation.create(section=section, item_ids=chosen_ids)
         image_gen.invalidate_cache(section.pk)
-    return rotation
+        was_rerolled = True
+    return rotation, was_rerolled
 
 
 async def num_pages(section: ShopSection) -> int:
     if section.is_rotating:
-        rotation = await _ensure_rotation(section)
+        rotation, _ = await _ensure_rotation(section)
         return max(1, math.ceil(len(rotation.item_ids) / GRID_SLOTS))
     pool_count = await ShopItem.filter(section=section, enabled=True).count()
     return max(1, math.ceil(pool_count / GRID_SLOTS))
 
 async def get_page_items(section: ShopSection, page: int) -> list[ShopItem]:
     if section.is_rotating:
-        rotation = await _ensure_rotation(section)
+        rotation, _ = await _ensure_rotation(section)
         pool = await _get_pool(section)
         by_id = {i.pk: i for i in pool}
         items = [by_id[i] for i in rotation.item_ids if i in by_id]
