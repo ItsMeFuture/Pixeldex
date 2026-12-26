@@ -13,6 +13,10 @@ from ballsdex.packages.shop.currency import add_balance, get_balance
 from ballsdex.packages.shop.tortoise_models import Currency
 from ballsdex.settings import settings
 
+from datetime import datetime, timedelta, timezone
+from ballsdex.packages.shop.tortoise_models import Currency, ShopSection
+from ballsdex.packages.shop import image_gen
+
 if TYPE_CHECKING:
     from ballsdex.core.bot import BallsDexBot
 
@@ -29,6 +33,19 @@ class ShopAdmin(commands.Cog):
         self._app_commands: list[app_commands.Command] = []
 
     # ── DB helpers (raw SQL via Tortoise, no Django import) ─────────────────
+
+    def _now(self):
+        return datetime.now(timezone.utc)
+
+    async def section_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        sections = await ShopSection.all().order_by("order").limit(25)
+        return [
+            app_commands.Choice(name=s.name, value=str(s.pk))
+            for s in sections
+            if not current or current.lower() in s.name.lower()
+        ]
 
     async def _get_synced_guild_ids(self) -> list[int]:
         """Fetch guild IDs where shopadmin commands have been synced."""
@@ -405,3 +422,41 @@ class ShopAdmin(commands.Cog):
                 )
 
         await interaction.followup.send(embed=embed, ephemeral=True)
+
+    # ── Reroll ────────────────────────────────────────────────────────────
+
+    @app_commands.guilds(0)
+    @app_commands.guild_only()
+    @app_commands.default_permissions(administrator=True)
+    @app_commands.command(name="shopadmin_reroll", description="Force an immediate rotation reroll for a section.")
+    @app_commands.checks.has_any_role(*settings.root_role_ids, *settings.admin_role_ids)
+    @app_commands.autocomplete(section=section_autocomplete)
+    async def reroll(
+        self,
+        interaction: discord.Interaction["BallsDexBot"],
+        section: str,
+    ):
+        """Force an immediate rotation reroll for a section."""
+        await interaction.response.defer(thinking=True, ephemeral=True)
+
+        section_obj = await ShopSection.get_or_none(pk=int(section))
+        if not section_obj:
+            await interaction.followup.send("Invalid section.", ephemeral=True)
+            return
+
+        if not section_obj.is_rotating:
+            await interaction.followup.send("That section is not set to rotating.", ephemeral=True)
+            return
+
+        from ballsdex.packages.shop.cog import _ensure_rotation
+
+        rotation, _ = await _ensure_rotation(section_obj, force=True)
+
+        item_count = len(rotation.item_ids)
+        embed = discord.Embed(
+            title="🔄 Rotation Rerolled",
+            description=f"**{section_obj.name}** has been rerolled with **{item_count}** item(s).",
+            colour=discord.Colour.green(),
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        log.info("%s force-rerolled section %s (%s items)", interaction.user, section_obj.name, item_count)
