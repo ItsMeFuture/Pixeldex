@@ -89,7 +89,7 @@ class ShopItemInline(admin.TabularInline):
         "name", "custom_image", "output_ball", "output_special", "currency", "price",
         "discount_percent", "sale_start_date", "sale_end_date",
         "output_attack_bonus", "output_health_bonus", "output_quantity",
-        "stock_limit", "max_per_player", "is_bundle", "enabled",
+        "stock_limit", "max_per_player", "is_bundle", "is_pinned", "enabled",
     )
     autocomplete_fields = ("output_ball", "output_special", "currency")
 
@@ -149,15 +149,15 @@ class ShopSectionAdmin(admin.ModelAdmin):
 class ShopItemAdmin(admin.ModelAdmin):
     list_display = (
         "name", "section", "output_ball", "currency", "price", "sale_info",
-        "stock_limit", "max_per_player", "is_bundle", "enabled",
+        "stock_limit", "max_per_player", "is_bundle", "is_pinned", "enabled",
     )
-    list_filter = ("section", "currency", "is_bundle", "enabled")
+    list_filter = ("section", "currency", "is_bundle", "is_pinned", "enabled")
     search_fields = ("name", "output_ball__country")
     autocomplete_fields = ("section", "output_ball", "output_special", "currency")
     inlines = (ShopBundleItemInline,)
 
     fieldsets = (
-        (None, {"fields": ("section", "name", "description", "custom_image", "is_bundle", "enabled")}),
+        (None, {"fields": ("section", "name", "description", "custom_image", "is_bundle", "is_pinned", "enabled")}),
         ("Pricing", {
             "fields": ("currency", "price", "discount_percent", "sale_start_date", "sale_end_date"),
         }),
