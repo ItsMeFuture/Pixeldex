@@ -226,6 +226,12 @@ class ShopItem(models.Model):
         help_text="If true, this item is a bundle containing multiple balls.",
     )
 
+    # ── [Pin] ──
+    is_pinned = models.BooleanField(
+        default=False,
+        help_text="If true, this item will always appear in rotating sections (up to rotation_size).",
+    )
+
     # ── Custom Grid Image ──
     custom_image = models.ImageField(
         upload_to="shop/items/",
