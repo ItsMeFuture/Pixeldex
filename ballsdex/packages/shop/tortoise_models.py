@@ -183,6 +183,11 @@ class ShopItem(models.Model):
         default=False, description="If true, this item is a bundle containing multiple balls."
     )
 
+    # ── Pin ──
+    is_pinned = fields.BooleanField(
+        default=False, description="If true, this item always appears in rotating sections."
+    )
+
     # ── Custom Grid Image ──
     custom_image = fields.CharField(
         max_length=200, null=True, default=None,
