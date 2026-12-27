@@ -24,6 +24,13 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("ballsdex.packages.crafting")
 
+async def _variant_label(special, exclusive) -> str:
+    """Names of the special and/or exclusive attached to a recipe slot."""
+    names = []
+    for relation in (exclusive, special):
+        if relation is not None and (obj := await relation):
+            names.append(obj.name)
+    return f" ✨ {' '.join(names)}" if names else ""
 
 async def _count_ingredients(
     player: Player,
@@ -39,6 +46,8 @@ async def _count_ingredients(
         filters: dict = {"player": player, "ball_id": ing.ball_id}
         if ing.special_id:
             filters["special_id"] = ing.special_id
+        if ing.exclusive_id:
+            filters["exclusive_id"] = ing.exclusive_id
         if ing.require_star_level is not None:
             filters["star_level"] = ing.require_star_level
         counts[ing.pk] = await BallInstance.filter(**filters).count()
@@ -58,6 +67,8 @@ async def _get_matching_ball_ids(
     filters: dict = {"player": player, "ball_id": ing.ball_id}
     if ing.special_id:
         filters["special_id"] = ing.special_id
+    if ing.exclusive_id:
+        filters["exclusive_id"] = ing.exclusive_id
     if ing.require_star_level is not None:
         filters["star_level"] = ing.require_star_level
     qs = BallInstance.filter(**filters)
@@ -116,7 +127,7 @@ class CraftingBallSelector(Pages):
         options: List[discord.SelectOption] = []
         async for ball in balls:
             emoji = self.bot.get_emoji(int(ball.countryball.emoji_id))
-            special_str = f"✨ " if ball.special_id else ""
+            special_str = ball.exclusive_emoji(self.bot) + ("★ " if ball.special_id else "")
             options.append(
                 discord.SelectOption(
                     label=f"#{ball.pk:0X} {ball.countryball.country}",
@@ -173,7 +184,7 @@ class CraftingBallSelector(Pages):
         for value in item.values:
             if len(self.balls_selected) >= self.required:
                 break
-            ball = await BallInstance.get(id=int(value)).prefetch_related("ball", "special")
+            ball = await BallInstance.get(id=int(value)).prefetch_related("ball", "special", "exclusive")
             self.balls_selected.add(ball)
         self._refresh_button_states()
         await interaction.response.edit_message(embed=self._status_embed(), view=self)
@@ -191,7 +202,7 @@ class CraftingBallSelector(Pages):
         available = [i for i in all_ids if i not in selected_ids]
         picks = random.sample(available, min(needed, len(available)))
         for ball_id in picks:
-            ball = await BallInstance.get(id=ball_id).prefetch_related("ball", "special")
+            ball = await BallInstance.get(id=ball_id).prefetch_related("ball", "special", "exclusive")
             self.balls_selected.add(ball)
         self._refresh_button_states()
         await interaction.response.edit_message(embed=self._status_embed(), view=self)
@@ -283,7 +294,7 @@ class Crafting(commands.GroupCog, group_name="craft"):
         Show all available crafting recipes.
         """
         recipes = await CraftingRecipe.filter(enabled=True).prefetch_related(
-            "output_ball", "output_special"
+            "output_ball", "output_special", "output_exclusive"
         )
 
         if not recipes:
@@ -298,7 +309,7 @@ class Crafting(commands.GroupCog, group_name="craft"):
         for recipe in recipes:
             ball = recipe.output_ball
             emoji = self.bot.get_emoji(ball.emoji_id) or "⋄"
-            special_str = f" ✨ {recipe.output_special.name}" if recipe.output_special_id else ""
+            special_str = await _variant_label(recipe.output_special, recipe.output_exclusive)
             qty_str = f" ×{recipe.output_quantity}" if recipe.output_quantity > 1 else ""
             ing_count = await CraftingIngredient.filter(recipe=recipe).count()
             limit_str = (
@@ -339,7 +350,7 @@ class Crafting(commands.GroupCog, group_name="craft"):
         """
         recipe = await CraftingRecipe.filter(
             name__icontains=name, enabled=True
-        ).prefetch_related("output_ball", "output_special", "ingredients").first()
+        ).prefetch_related("output_ball", "output_special", "output_exclusive", "ingredients").first()
 
         if not recipe:
             await interaction.response.send_message(
@@ -357,7 +368,7 @@ class Crafting(commands.GroupCog, group_name="craft"):
 
         ball = recipe.output_ball
         emoji = self.bot.get_emoji(ball.emoji_id) or ""
-        special_str = f" ✨ {recipe.output_special.name}" if recipe.output_special_id else ""
+        special_str = await _variant_label(recipe.output_special, recipe.output_exclusive)
         atk_str = (
             f"{recipe.output_attack_bonus:+d}%"
             if recipe.output_attack_bonus is not None
@@ -388,7 +399,7 @@ class Crafting(commands.GroupCog, group_name="craft"):
         for ing in recipe.ingredients:
             ing_ball = await ing.ball
             ing_emoji = self.bot.get_emoji(ing_ball.emoji_id) or "⋄"
-            special_ing = f" ✨ {(await ing.special).name}" if ing.special_id else ""
+            special_ing = await _variant_label(ing.special, ing.exclusive)
             star_str = f" ({'✦' * ing.require_star_level})" if ing.require_star_level else ""
             have = counts.get(ing.pk, 0)
             status = "✅" if have >= ing.quantity else f"❌ {have}/{ing.quantity}"
@@ -440,7 +451,7 @@ class Crafting(commands.GroupCog, group_name="craft"):
         """
         recipe = await CraftingRecipe.filter(
             name__icontains=name, enabled=True
-        ).prefetch_related("output_ball", "output_special", "ingredients").first()
+        ).prefetch_related("output_ball", "output_special", "output_exclusive", "ingredients").first()
 
         if not recipe:
             await interaction.response.send_message(
@@ -470,7 +481,7 @@ class Crafting(commands.GroupCog, group_name="craft"):
             have = counts.get(ing.pk, 0)
             if have < ing.quantity:
                 ing_ball = await ing.ball
-                special_str = f" ✨ {(await ing.special).name}" if ing.special_id else ""
+                special_str = await _variant_label(ing.special, ing.exclusive)
                 ing_emoji = self.bot.get_emoji(ing_ball.emoji_id) or "⋄"
                 missing.append(
                     f"{ing_emoji} **{ing_ball.country}{special_str}** "
@@ -494,7 +505,7 @@ class Crafting(commands.GroupCog, group_name="craft"):
 
         for ing in recipe.ingredients:
             ing_ball = await ing.ball
-            special_str = f" ✨ {(await ing.special).name}" if ing.special_id else ""
+            special_str = await _variant_label(ing.special, ing.exclusive)
             ing_label = f"{ing.quantity}× {ing_ball.country}{special_str}"
 
             ball_ids = await _get_matching_ball_ids(player, ing, exclude_ids=used_ids)
@@ -510,7 +521,7 @@ class Crafting(commands.GroupCog, group_name="craft"):
             if random_selection:
                 # Auto-pick random matching balls, skip the selector entirely
                 picks = random.sample(ball_ids, ing.quantity)
-                chosen = await BallInstance.filter(id__in=picks).prefetch_related("ball", "special")
+                chosen = await BallInstance.filter(id__in=picks).prefetch_related("ball", "special", "exclusive")
                 chosen = list(chosen)
             else:
                 selector = CraftingBallSelector(
@@ -533,7 +544,7 @@ class Crafting(commands.GroupCog, group_name="craft"):
         # Final confirmation showing exactly which balls will be consumed
         ball = recipe.output_ball
         emoji = self.bot.get_emoji(ball.emoji_id) or ""
-        special_str = f" ✨ {recipe.output_special.name}" if recipe.output_special_id else ""
+        special_str = await _variant_label(recipe.output_special, recipe.output_exclusive)
         qty_str = f"×{recipe.output_quantity} " if recipe.output_quantity > 1 else ""
 
         consumed_lines = []
@@ -590,6 +601,9 @@ class Crafting(commands.GroupCog, group_name="craft"):
                 ball=recipe.output_ball,
                 player=player,
                 special=recipe.output_special if recipe.output_special_id else None,
+                exclusive=(
+                    await recipe.output_exclusive if recipe.output_exclusive_id else None
+                ),
                 attack_bonus=atk,
                 health_bonus=hp,
             )

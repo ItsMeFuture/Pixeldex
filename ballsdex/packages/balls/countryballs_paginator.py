@@ -6,7 +6,7 @@ import discord
 from tortoise.expressions import RawSQL
 from tortoise.functions import Count
 
-from ballsdex.core.models import Ball, BallInstance, Player, Special
+from ballsdex.core.models import Ball, BallInstance, Player, Special, Exclusive
 from ballsdex.core.utils import menus
 from ballsdex.core.utils.paginator import Pages
 from ballsdex.settings import settings
@@ -54,7 +54,7 @@ class CountryballsSelector(Pages):
         async for ball in balls:
             emoji = self.bot.get_emoji(int(ball.countryball.emoji_id))
             favorite = f"{settings.favorited_collectible_emoji} " if ball.favorite else ""
-            special = ball.special_emoji(self.bot, True)
+            special = ball.exclusive_emoji(self.bot, True) + ball.special_emoji(self.bot, True)
             options.append(
                 discord.SelectOption(
                     label=f"{favorite}{special}#{ball.pk:0X} {ball.countryball.country}",
@@ -104,9 +104,10 @@ class DuplicateSource(menus.ListPageSource):
 
 
 class DuplicateViewMenu(Pages):
-    def __init__(self, interaction: discord.Interaction["BallsDexBot"], list, is_special: bool):
+    def __init__(self, interaction: discord.Interaction["BallsDexBot"], list, is_special: bool, is_exclusive: bool):
         self.bot = interaction.client
         self.is_special = is_special
+        self.is_exclusive = is_exclusive
         source = DuplicateSource(list)
         super().__init__(source, interaction=interaction)
         self.add_item(self.dupe_ball_menu)
@@ -144,6 +145,15 @@ class DuplicateViewMenu(Pages):
                 .annotate(count=Count("id"))
                 .group_by("ball__country", "ball__emoji_id")
             )
+        elif self.is_exclusive:
+            exclusive = await Exclusive.get(name=item.values[0])
+            balls_query = balls_query.filter(exclusive=exclusive).annotate(specials=RawSQL("0"))
+            grouped_query = (
+                BallInstance.filter(player=player, exclusive=exclusive)
+                .prefetch_related("ball")
+                .annotate(count=Count("id"))
+                .group_by("ball__country", "ball__emoji_id")
+            )
         else:
             countryball = await Ball.get(country=item.values[0])
             balls_query = balls_query.filter(ball=countryball).annotate(
@@ -175,7 +185,7 @@ class DuplicateViewMenu(Pages):
             f"**Total**: {counts["total"]:,} ({counts["total"] - counts["traded"]:,} caught, "
             f"{counts['traded']:,} received from trade)\n"
         )
-        if self.is_special:
+        if self.is_special or self.is_exclusive:
             desc = f"**{settings.plural_collectible_name.title()}**: (Top 15)\n"
             countries = await grouped_query.values("ball__country", "ball__emoji_id", "count")
             for country in sorted(countries, key=lambda x: x["count"], reverse=True)[:15]:
@@ -189,6 +199,21 @@ class DuplicateViewMenu(Pages):
             for special in sorted(specials, key=lambda x: x["count"], reverse=True):
                 emoji = special_emojis.get(special["special__name"], "")
                 desc += f"{emoji} {special['special__name']}: {special["count"]:,}\n"
+            exclusive_counts = (
+                await BallInstance.filter(
+                    player=player, ball=countryball, exclusive_id__isnull=False
+                )
+                .annotate(count=Count("id"))
+                .group_by("exclusive__name", "exclusive__emoji")
+                .values("exclusive__name", "exclusive__emoji", "count")
+            )
+            if exclusive_counts:
+                desc += "**Exclusives**:\n"
+            for row in exclusive_counts:
+                emoji = row["exclusive__emoji"] or ""
+                if emoji.isdigit():
+                    emoji = self.bot.get_emoji(int(emoji)) or "⚡"
+                desc += f"{emoji} {row['exclusive__name']}: {row['count']:,}\n"
 
         embed = discord.Embed(
             title=f"{item.values[0]} Collection",

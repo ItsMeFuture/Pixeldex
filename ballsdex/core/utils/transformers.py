@@ -18,6 +18,7 @@ from ballsdex.core.models import (
     Economy,
     Regime,
     Special,
+    Exclusive,
     balls,
     economies,
     regimes,
@@ -170,6 +171,9 @@ class BallInstanceTransformer(ModelTransformer[BallInstance]):
         if (special := getattr(interaction.namespace, "special", None)) and special.isdigit():
             balls_queryset = balls_queryset.filter(special_id=int(special))
 
+        if (exclusive := getattr(interaction.namespace, "exclusive", None)) and exclusive.isdigit():
+            balls_queryset = balls_queryset.filter(exclusive_id=int(exclusive))
+
         if interaction.command and (trade_type := interaction.command.extras.get("trade", None)):
             if trade_type == TradeCommandType.PICK:
                 balls_queryset = balls_queryset.filter(
@@ -299,6 +303,18 @@ class SpecialEnabledTransformer(SpecialTransformer):
     async def load_items(self) -> Iterable[Special]:
         return await Special.filter(hidden=False).all()
 
+class ExclusiveTransformer(TTLModelTransformer[Exclusive]):
+    name = "exclusive"
+    model = Exclusive()
+
+    def key(self, model: Exclusive) -> str:
+        return model.name
+
+
+class ExclusiveEnabledTransformer(ExclusiveTransformer):
+    async def load_items(self) -> Iterable[Exclusive]:
+        return await Exclusive.filter(hidden=False).all()
+
 
 class RegimeTransformer(TTLModelTransformer[Regime]):
     name = "regime"
@@ -328,4 +344,6 @@ SpecialTransform = app_commands.Transform[Special, SpecialTransformer]
 RegimeTransform = app_commands.Transform[Regime, RegimeTransformer]
 EconomyTransform = app_commands.Transform[Economy, EconomyTransformer]
 SpecialEnabledTransform = app_commands.Transform[Special, SpecialEnabledTransformer]
+ExclusiveTransform = app_commands.Transform[Exclusive, ExclusiveTransformer]
+ExclusiveEnabledTransform = app_commands.Transform[Exclusive, ExclusiveEnabledTransformer]
 BallEnabledTransform = app_commands.Transform[Ball, BallEnabledTransformer]

@@ -11,7 +11,7 @@ from discord.utils import format_dt
 from tortoise.exceptions import BaseORMException, DoesNotExist
 
 from ballsdex.core.bot import BallsDexBot
-from ballsdex.core.models import Ball, BallInstance, Player, Special, Trade, TradeObject
+from ballsdex.core.models import Ball, BallInstance, Exclusive, Player, Special, Trade, TradeObject
 from ballsdex.core.utils.buttons import ConfirmChoiceView
 from ballsdex.core.utils.logging import log_action
 from ballsdex.core.utils.transformers import (
@@ -19,6 +19,7 @@ from ballsdex.core.utils.transformers import (
     EconomyTransform,
     RegimeTransform,
     SpecialTransform,
+    ExclusiveTransform,
 )
 from ballsdex.settings import settings
 
@@ -56,6 +57,7 @@ class Balls(app_commands.Group):
         channel: discord.TextChannel,
         n: int,
         special: Special | None = None,
+        exclusive: Exclusive | None = None,
         atk_bonus: int | None = None,
         hp_bonus: int | None = None,
     ):
@@ -85,6 +87,7 @@ class Balls(app_commands.Group):
                 else:
                     ball = countryball_cls(interaction.client, countryball)
                 ball.special = special
+                ball.exclusive = exclusive
                 ball.atk_bonus = atk_bonus
                 ball.hp_bonus = hp_bonus
                 result = await ball.spawn(channel)
@@ -116,6 +119,7 @@ class Balls(app_commands.Group):
         channel: discord.TextChannel | None = None,
         n: app_commands.Range[int, 1, 100] = 1,
         special: SpecialTransform | None = None,
+        exclusive: ExclusiveTransform | None = None,
         atk_bonus: int | None = None,
         hp_bonus: int | None = None,
     ):
@@ -133,6 +137,8 @@ class Balls(app_commands.Group):
             every time.
         special: Special | None
             Force the countryball to have a special attribute when caught.
+        exclusive: Exclusive
+            Force the countryball to have a specific exclusive when caught.
         atk_bonus: int | None
             Force the countryball to have a specific attack bonus when caught.
         hp_bonus: int | None
@@ -160,6 +166,8 @@ class Balls(app_commands.Group):
         special_attrs = []
         if special is not None:
             special_attrs.append(f"special={special.name}")
+        if exclusive is not None:
+            special_attrs.append(f"exclusive={exclusive.name}")
         if atk_bonus is not None:
             special_attrs.append(f"atk={atk_bonus}")
         if hp_bonus is not None:
@@ -172,6 +180,7 @@ class Balls(app_commands.Group):
                 channel or interaction.channel,  # type: ignore
                 n,
                 special,
+                exclusive,
                 atk_bonus,
                 hp_bonus,
             )
@@ -190,6 +199,7 @@ class Balls(app_commands.Group):
         else:
             ball = cog.countryball_cls(interaction.client, countryball)
         ball.special = special
+        ball.exclusive = exclusive
         ball.atk_bonus = atk_bonus
         ball.hp_bonus = hp_bonus
         result = await ball.spawn(channel or interaction.channel)  # type: ignore
@@ -213,6 +223,7 @@ class Balls(app_commands.Group):
         countryball: BallTransform,
         user: discord.User,
         special: SpecialTransform | None = None,
+        exclusive: ExclusiveTransform | None = None,
         health_bonus: int | None = None,
         attack_bonus: int | None = None,
     ):
@@ -224,6 +235,7 @@ class Balls(app_commands.Group):
         countryball: Ball
         user: discord.User
         special: Special | None
+        exclusive: Exclusive | None
         health_bonus: int | None
             Omit this to make it random.
         attack_bonus: int | None
@@ -249,12 +261,14 @@ class Balls(app_commands.Group):
                 else random.randint(-settings.max_health_bonus, settings.max_health_bonus)
             ),
             special=special,
+            exclusive=exclusive,
         )
         await interaction.followup.send(
             (
                 f"`{countryball.country}` `({instance.pk:0X})` "
                 f"{settings.collectible_name} was successfully given to `{user}`.\n"
-                f"Special: `{special.name if special else None}` • ATK: "
+                f"Special: `{special.name if special else None}` • "
+                f"Exclusive: `{exclusive.name if exclusive else None}` • ATK: "
                 f"`{instance.attack_bonus:+d}` • HP:`{instance.health_bonus:+d}` "
             )
         )
@@ -262,6 +276,7 @@ class Balls(app_commands.Group):
             f"{interaction.user} gave {settings.collectible_name} "
             f"{countryball.country} `({instance.pk:0X})` to {user}. "
             f"(Special={special.name if special else None} "
+            f"Exclusive={exclusive.name if exclusive else None} "
             f"ATK={instance.attack_bonus:+d} HP={instance.health_bonus:+d}).",
             interaction.client,
         )
@@ -286,7 +301,7 @@ class Balls(app_commands.Group):
             return
         try:
             ball = await BallInstance.get(id=pk).prefetch_related(
-                "player", "trade_player", "special"
+                "player", "trade_player", "special", "exclusive"
             )
         except DoesNotExist:
             await interaction.response.send_message(
@@ -313,6 +328,7 @@ class Balls(app_commands.Group):
             f"**Health bonus:** {ball.health_bonus}\n"
             f"**Health:** {ball.health}\n"
             f"**Special:** {ball.special.name if ball.special else None}\n"
+            f"**Exclusive:** {ball.exclusive.name if ball.exclusive else None}\n"
             f"**Caught at:** {format_dt(ball.catch_date, style='R')}\n"
             f"**Spawned at:** {spawned_time}\n"
             f"**Catch time:** {catch_time} seconds\n"
@@ -515,6 +531,7 @@ class Balls(app_commands.Group):
         user: discord.User | None = None,
         countryball: BallTransform | None = None,
         special: SpecialTransform | None = None,
+        exclusive: ExclusiveTransform | None = None,
         deleted: bool = False,
     ):
         """
@@ -526,6 +543,7 @@ class Balls(app_commands.Group):
             The user you want to count the countryballs of.
         countryball: Ball
         special: Special
+        exclusive: Exclusive
         deleted: bool
             Include soft deleted countryballs
         """
@@ -536,6 +554,8 @@ class Balls(app_commands.Group):
             filters["ball"] = countryball
         if special:
             filters["special"] = special
+        if exclusive:
+            filters["exclusive"] = exclusive
         if user:
             filters["player__discord_id"] = user.id
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -545,6 +565,8 @@ class Balls(app_commands.Group):
         country = f"{countryball.country} " if countryball else ""
         plural = "s" if balls > 1 or balls == 0 else ""
         special_str = f"{special.name} " if special else ""
+        if exclusive:
+            special_str = f"{exclusive.name} {special_str}"
         if user:
             await interaction.followup.send(
                 f"{user} has {balls} {special_str}"

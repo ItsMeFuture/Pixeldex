@@ -28,6 +28,7 @@ balls: dict[int, Ball] = {}
 regimes: dict[int, Regime] = {}
 economies: dict[int, Economy] = {}
 specials: dict[int, Special] = {}
+exclusives: dict[int, Exclusive] = {}
 
 
 async def lower_catch_names(
@@ -120,6 +121,22 @@ class Economy(models.Model):
     def __str__(self):
         return self.name
 
+class Exclusive(models.Model):
+    """A permanent rare variant, independent of specials: a ball can have both."""
+
+    name = fields.CharField(max_length=64)
+    catch_phrase = fields.CharField(max_length=128, null=True, default=None)
+    rarity = fields.FloatField(description="Value between 0 and 1, chance on each catch.")
+    background = fields.CharField(max_length=200, description="1428x2000 PNG image", null=True)
+    emoji = fields.CharField(max_length=20, null=True)
+    tradeable = fields.BooleanField(default=True)
+    hidden = fields.BooleanField(default=False)
+    credits = fields.CharField(max_length=64, null=True)
+    layer_under = fields.CharField(max_length=200, null=True, default=None)
+    layer_over = fields.CharField(max_length=200, null=True, default=None)
+
+    def __str__(self):
+        return self.name
 
 class Special(models.Model):
     name = fields.CharField(max_length=64)
@@ -250,6 +267,7 @@ class BallInstanceManager(manager.Manager):
 class BallInstance(models.Model):
     ball_id: int
     special_id: int
+    exclusive_id: int
     trade_player_id: int
 
     ball: fields.ForeignKeyRelation[Ball] = fields.ForeignKeyField("models.Ball")
@@ -263,6 +281,9 @@ class BallInstance(models.Model):
     )
     special: fields.ForeignKeyRelation[Special] | None = fields.ForeignKeyField(
         "models.Special", null=True, default=None, on_delete=fields.SET_NULL
+    )
+    exclusive: fields.ForeignKeyRelation[Exclusive] | None = fields.ForeignKeyField(
+        "models.Exclusive", null=True, default=None, on_delete=fields.SET_NULL
     )
     health_bonus = fields.IntField(default=0)
     attack_bonus = fields.IntField(default=0)
@@ -289,6 +310,7 @@ class BallInstance(models.Model):
             PostgreSQLIndex(fields=("ball_id",)),
             PostgreSQLIndex(fields=("player_id",)),
             PostgreSQLIndex(fields=("special_id",)),
+            PostgreSQLIndex(fields=("exclusive_id",)),
         ]
         manager = BallInstanceManager()
 
@@ -298,6 +320,7 @@ class BallInstance(models.Model):
             self.tradeable
             and self.countryball.tradeable
             and getattr(self.specialcard, "tradeable", True)
+            and getattr(self.exclusivecard, "tradeable", True)
         )
 
     @property
@@ -323,6 +346,22 @@ class BallInstance(models.Model):
     def specialcard(self) -> Special | None:
         return specials.get(self.special_id, self.special)
 
+    @property
+    def exclusivecard(self) -> Exclusive | None:
+        return exclusives.get(self.exclusive_id, self.exclusive)
+
+    def exclusive_emoji(self, bot: discord.Client | None, use_custom_emoji: bool = True) -> str:
+        card = self.exclusivecard
+        if not card or not card.emoji:
+            return ""
+        if not use_custom_emoji:
+            return "⚡ "
+        if card.emoji.isdigit():
+            emoji = bot.get_emoji(int(card.emoji)) if bot else "⚡"
+        else:
+            emoji = card.emoji
+        return f"{emoji} " if emoji else ""
+
     def __str__(self) -> str:
         return self.to_string()
 
@@ -334,6 +373,8 @@ class BallInstance(models.Model):
             emotes += settings.favorited_collectible_emoji
         if emotes:
             emotes += " "
+        if self.exclusivecard:
+            emotes += self.exclusive_emoji(bot)
         if self.specialcard:
             emotes += self.special_emoji(bot)
         country = (
@@ -418,7 +459,7 @@ class BallInstance(models.Model):
     ) -> Tuple[str, discord.File, discord.ui.View]:
         # message content
         trade_content = ""
-        await self.fetch_related("trade_player", "special")
+        await self.fetch_related("trade_player", "special", "exclusive")
         if self.trade_player:
             original_player = None
             # we want to avoid calling fetch_user if possible (heavily rate-limited call)

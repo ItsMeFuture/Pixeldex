@@ -29,10 +29,10 @@ class PlayerFilter(AutocompleteFilter):
 
 @admin.register(BallInstance)
 class BallInstanceAdmin(admin.ModelAdmin):
-    autocomplete_fields = ("player", "trade_player", "ball", "special")
+    autocomplete_fields = ("player", "trade_player", "ball", "special", "exclusive")
     save_on_top = True
     fieldsets = [
-        (None, {"fields": ("ball", "health_bonus", "attack_bonus", "special")}),
+        (None, {"fields": ("ball", "health_bonus", "attack_bonus", "special", "exclusive")}),
         ("Ownership", {"fields": ("player", "favorite", "catch_date", "trade_player")}),
         (
             "Advanced",
@@ -51,7 +51,7 @@ class BallInstanceAdmin(admin.ModelAdmin):
     ]
 
     list_display = ("description", "player", "server_id", "catch_time")
-    list_select_related = ("ball", "special", "player")
+    list_select_related = ("ball", "special", "exclusive", "player")
     list_filter = (SpecialFilter, BallFilter, PlayerFilter, "tradeable", "favorite", "deleted")
     show_facets = (
         admin.ShowFacets.NEVER  # type: ignore

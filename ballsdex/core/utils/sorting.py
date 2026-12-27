@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 class FilteringChoices(enum.Enum):
     only_specials = "special"
     non_specials = "non_special"
+    only_exclusives = "exclusive"
+    non_exclusives = "non_exclusive"
     self_caught = "self_caught"
     this_server = "this_server"
 
@@ -21,6 +23,7 @@ class SortingChoices(enum.Enum):
     catch_date = "-catch_date"
     rarity = "ball__rarity"
     special = "special__id"
+    exclusive = "exclusive__id"
     health = "health"
     attack = "attack"
     health_bonus = "-health_bonus"
@@ -104,6 +107,10 @@ def filter_balls(
         return queryset.exclude(special=None)
     elif filter == FilteringChoices.non_specials:
         return queryset.filter(special=None)
+    elif filter == FilteringChoices.only_exclusives:
+        return queryset.exclude(exclusive=None)
+    elif filter == FilteringChoices.non_exclusives:
+        return queryset.filter(exclusive=None)
     elif filter == FilteringChoices.self_caught:
         return queryset.filter(trade_player=None)
     elif filter == FilteringChoices.this_server and guild_id is not None:

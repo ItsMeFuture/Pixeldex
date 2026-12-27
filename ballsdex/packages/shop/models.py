@@ -202,6 +202,9 @@ class ShopItem(models.Model):
     output_special = models.ForeignKey(
         "bd_models.Special", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    output_exclusive = models.ForeignKey(
+        "bd_models.Exclusive", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     output_attack_bonus = models.IntegerField(
         null=True, blank=True, help_text="Leave blank for random."
     )
@@ -274,6 +277,9 @@ class ShopBundleItem(models.Model):
     )
     special = models.ForeignKey(
         "bd_models.Special", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    exclusive = models.ForeignKey(
+        "bd_models.Exclusive", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
     attack_bonus = models.IntegerField(
         null=True, blank=True, help_text="Leave blank for random."

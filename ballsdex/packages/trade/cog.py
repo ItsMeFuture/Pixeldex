@@ -20,6 +20,7 @@ from ballsdex.core.utils.transformers import (
     BallEnabledTransform,
     BallInstanceTransform,
     SpecialEnabledTransform,
+    ExclusiveEnabledTransform,
     TradeCommandType,
 )
 from ballsdex.packages.trade.display import TradeViewFormat
@@ -231,6 +232,7 @@ class Trade(commands.GroupCog):
         interaction: discord.Interaction["BallsDexBot"],
         countryball: BallInstanceTransform,
         special: SpecialEnabledTransform | None = None,
+        exclusive: ExclusiveEnabledTransform | None = None,
     ):
         """
         Add a countryball to the ongoing trade.
@@ -241,6 +243,8 @@ class Trade(commands.GroupCog):
             The countryball you want to add to your proposal
         special: Special
             Filter the results of autocompletion to a special event. Ignored afterwards.
+        exclusive: Exclusive
+            Filter the results of autocompletion to an exclusive. Ignored afterwards.
         """
         if not countryball:
             return
@@ -304,6 +308,7 @@ class Trade(commands.GroupCog):
         countryball: BallEnabledTransform | None = None,
         sort: SortingChoices | None = None,
         special: SpecialEnabledTransform | None = None,
+        exclusive: ExclusiveEnabledTransform | None = None,
         filter: FilteringChoices | None = None,
     ):
         """
@@ -317,6 +322,8 @@ class Trade(commands.GroupCog):
             Choose how countryballs are sorted. Can be used to show duplicates.
         special: Special
             Filter the results to a special event
+        exclusive: Exclusive
+            Filter by a specific exclusive.
         filter: FilteringChoices
             Filter the results to a specific filter
         """
@@ -339,6 +346,8 @@ class Trade(commands.GroupCog):
             query = query.filter(ball=countryball)
         if special:
             query = query.filter(special=special)
+        if exclusive:
+            query = query.filter(exclusive=exclusive)
         if sort:
             query = sort_balls(sort, query)
         if filter:
@@ -363,6 +372,7 @@ class Trade(commands.GroupCog):
         interaction: discord.Interaction["BallsDexBot"],
         countryball: BallInstanceTransform,
         special: SpecialEnabledTransform | None = None,
+        exclusive: ExclusiveEnabledTransform | None = None,
     ):
         """
         Remove a countryball from what you proposed in the ongoing trade.
@@ -373,6 +383,8 @@ class Trade(commands.GroupCog):
             The countryball you want to remove from your proposal
         special: Special
             Filter the results of autocompletion to a special event. Ignored afterwards.
+        exclusive: Exclusive
+            Filter the results of autocompletion to an exclusive. Ignored afterwards.
         """
         if not countryball:
             return
@@ -436,6 +448,7 @@ class Trade(commands.GroupCog):
         days: Optional[int] = None,
         countryball: BallEnabledTransform | None = None,
         special: SpecialEnabledTransform | None = None,
+        exclusive: ExclusiveEnabledTransform | None = None,
     ):
         """
         Show the history of your trades.
@@ -452,6 +465,8 @@ class Trade(commands.GroupCog):
             The countryball you want to filter the trade history by.
         special: SpecialEnabledTransform | None
             The special you want to filter the trade history by.
+        exclusive: ExclusiveEnabledTransform | None
+            The exclusive you want to filter the trade history by.
         """
         await interaction.response.defer(ephemeral=True, thinking=True)
         user = interaction.user
@@ -482,12 +497,17 @@ class Trade(commands.GroupCog):
             queryset = queryset.filter(Q(tradeobjects__ballinstance__ball=countryball)).distinct()
         if special:
             queryset = queryset.filter(Q(tradeobjects__ballinstance__special=special)).distinct()
+        if exclusive:
+            queryset = queryset.filter(
+                Q(tradeobjects__ballinstance__exclusive=exclusive)
+            ).distinct()
 
         history = await queryset.order_by(sort_value).prefetch_related(
             "player1",
             "player2",
             "tradeobjects__ballinstance__ball",
             "tradeobjects__ballinstance__special",
+            "tradeobjects__ballinstance__exclusive",
         )
 
         if not history:

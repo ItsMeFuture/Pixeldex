@@ -86,19 +86,19 @@ class ShopItemInline(admin.TabularInline):
     model = ShopItem
     extra = 1
     fields = (
-        "name", "custom_image", "output_ball", "output_special", "currency", "price",
+        "name", "custom_image", "output_ball", "output_special", "output_exclusive", "currency", "price",
         "discount_percent", "sale_start_date", "sale_end_date",
         "output_attack_bonus", "output_health_bonus", "output_quantity",
         "stock_limit", "max_per_player", "is_bundle", "is_pinned", "enabled",
     )
-    autocomplete_fields = ("output_ball", "output_special", "currency")
+    autocomplete_fields = ("output_ball", "output_special", "output_exclusive", "currency")
 
 
 class ShopBundleItemInline(admin.TabularInline):
     model = ShopBundleItem
     extra = 1
-    fields = ("ball", "special", "attack_bonus", "health_bonus", "quantity")
-    autocomplete_fields = ("ball", "special")
+    fields = ("ball", "special", "exclusive", "attack_bonus", "health_bonus", "quantity")
+    autocomplete_fields = ("ball", "special", "exclusive")
 
 
 @admin.register(ShopSection)
@@ -153,7 +153,7 @@ class ShopItemAdmin(admin.ModelAdmin):
     )
     list_filter = ("section", "currency", "is_bundle", "is_pinned", "enabled")
     search_fields = ("name", "output_ball__country")
-    autocomplete_fields = ("section", "output_ball", "output_special", "currency")
+    autocomplete_fields = ("section", "output_ball", "output_special", "output_exclusive", "currency")
     inlines = (ShopBundleItemInline,)
 
     fieldsets = (
@@ -162,7 +162,7 @@ class ShopItemAdmin(admin.ModelAdmin):
             "fields": ("currency", "price", "discount_percent", "sale_start_date", "sale_end_date"),
         }),
         ("Output", {
-            "fields": ("output_ball", "output_special", "output_attack_bonus", "output_health_bonus", "output_quantity"),
+            "fields": ("output_ball", "output_special", "output_exclusive", "output_attack_bonus", "output_health_bonus", "output_quantity"),
             "description": "For bundles, output_ball is optional (used as cover if no custom image is set).",
         }),
         ("Limits", {

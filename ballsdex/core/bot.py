@@ -37,10 +37,12 @@ from ballsdex.core.models import (
     Economy,
     Regime,
     Special,
+    Exclusive,
     balls,
     economies,
     regimes,
     specials,
+    exclusives,
 )
 from ballsdex.settings import settings
 
@@ -252,6 +254,11 @@ class BallsDexBot(commands.AutoShardedBot):
         for economy in await Economy.all():
             economies[economy.pk] = economy
         table.add_row("Economies", str(len(economies)))
+
+        exclusives.clear()
+        for exclusive in await Exclusive.all():
+            exclusives[exclusive.pk] = exclusive
+        table.add_row("Exclusives", str(len(exclusives)))
 
         specials.clear()
         for special in await Special.all():

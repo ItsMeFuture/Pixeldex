@@ -151,6 +151,28 @@ class Regime(models.Model):
         managed = True
         db_table = "regime"
 
+class Exclusive(models.Model):
+    name = models.CharField(max_length=64)
+    catch_phrase = models.CharField(max_length=128, blank=True, null=True)
+    rarity = models.FloatField(help_text="Value between 0 and 1, chance on each catch.")
+    emoji = models.CharField(
+        max_length=20, blank=True, null=True, help_text="Unicode character or discord emoji ID"
+    )
+    background = models.ImageField(
+        max_length=200, blank=True, null=True, help_text="1428x2000 PNG image"
+    )
+    tradeable = models.BooleanField(default=True)
+    hidden = models.BooleanField(default=False, help_text="Hides it from user commands")
+    credits = models.CharField(max_length=64, blank=True, null=True)
+    layer_under = models.ImageField(max_length=200, blank=True, null=True)
+    layer_over = models.ImageField(max_length=200, blank=True, null=True)
+
+    def __str__(self) -> str:
+        return self.name
+
+    class Meta:
+        managed = True
+        db_table = "exclusive"
 
 class Special(models.Model):
     name = models.CharField(max_length=64)
@@ -314,6 +336,8 @@ class BallInstance(models.Model):
     favorite = models.BooleanField()
     special = models.ForeignKey(Special, on_delete=models.SET_NULL, blank=True, null=True)
     special_id: int | None
+    exclusive = models.ForeignKey(Exclusive, on_delete=models.PROTECT, blank=True, null=True)
+    exclusive_id: int | None
     server_id = models.BigIntegerField(
         blank=True, null=True, help_text="Discord server ID where this ball was caught"
     )
@@ -340,6 +364,8 @@ class BallInstance(models.Model):
             text += " "
         if self.special:
             text += self.special.emoji or ""
+        if self.exclusive:
+            text += self.exclusive.emoji or ""
         return f"{text}#{self.pk:0X} {self.ball.country}"
 
     @admin.display(description="Countryball")

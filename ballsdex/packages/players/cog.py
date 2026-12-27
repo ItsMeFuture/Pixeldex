@@ -573,6 +573,7 @@ class Player(commands.GroupCog):
         caught_owned = [x for x in ball if x.trade_player is None]
         balls_owned = [x for x in ball]
         special = [x for x in ball if x.special is not None]
+        exclusive = [x for x in ball if x.exclusive_id is not None]
         trades = await Trade.filter(
             Q(player1__discord_id=interaction.user.id) | Q(player2__discord_id=interaction.user.id)
         ).values_list("player1__discord_id", "player2__discord_id")
@@ -608,6 +609,7 @@ class Player(commands.GroupCog):
             f"**{settings.collectible_name.title()}s Owned:** {len(balls_owned):,}\n"
             f"**Caught {settings.collectible_name.title()}s Owned**: {len(caught_owned):,}\n"
             f"**Special {settings.collectible_name.title()}s:** {len(special):,}\n"
+            f"**Exclusive {settings.collectible_name.title()}s:** {len(exclusive):,}\n"
             f"**Trades Completed:** {len(trades):,}\n"
             f"**Amount of Users Traded With:** {len(trade_partners):,}"
         )
@@ -688,16 +690,16 @@ async def get_items_csv(player: PlayerModel) -> BytesIO:
     Get a CSV file with all items of the player.
     """
     balls = await BallInstance.filter(player=player).prefetch_related(
-        "ball", "trade_player", "special"
+        "ball", "trade_player", "special", "exclusive"
     )
     txt = (
         f"id,hex id,{settings.collectible_name},catch date,trade_player"
-        ",special,attack,attack bonus,hp,hp_bonus\n"
+        ",special,exclusive,attack,attack bonus,hp,hp_bonus\n"
     )
     for ball in balls:
         txt += (
             f"{ball.id},{ball.id:0X},{ball.ball.country},{ball.catch_date},"  # type: ignore
-            f"{ball.trade_player.discord_id if ball.trade_player else 'None'},{ball.special},"
+            f"{ball.trade_player.discord_id if ball.trade_player else 'None'},{ball.special},{ball.exclusive},"
             f"{ball.attack},{ball.attack_bonus},{ball.health},{ball.health_bonus}\n"
         )
     return BytesIO(txt.encode("utf-8"))

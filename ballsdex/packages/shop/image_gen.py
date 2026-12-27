@@ -469,8 +469,9 @@ def _render_shop_ui(
                                fill=(255, 255, 255, 255), bar_color=(255, 180, 0, 255))
                 bar_y += BAR_HEIGHT + BAR_GAP
 
-                if item.output_special:
-                    special_text = f"◆ {item.output_special.name}"
+                variant = item.output_exclusive or item.output_special
+                if variant:
+                    special_text = f"◆ {variant.name}"
                     _draw_stat_bar(draw, special_text, stat_font, bar_x, bar_y, BAR_WIDTH, BAR_HEIGHT,
                                    fill=(255, 255, 255, 255), bar_color=(180, 80, 220, 255))
                 else:

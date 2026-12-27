@@ -11,7 +11,7 @@ from tortoise import fields, models
 from datetime import datetime, timezone
 
 if TYPE_CHECKING:
-    from ballsdex.core.models import Ball, Player, Special
+    from ballsdex.core.models import Ball, Player, Special, Exclusive
 
 def _now_for_compare(dt):
     """Return a datetime compatible for comparison with dt (handles naive/aware)."""
@@ -164,6 +164,9 @@ class ShopItem(models.Model):
     output_special: fields.ForeignKeyRelation["Special"] | None = fields.ForeignKeyField(
         "models.Special", null=True, default=None, on_delete=fields.SET_NULL, related_name=False
     )
+    output_exclusive: fields.ForeignKeyRelation["Exclusive"] | None = fields.ForeignKeyField(
+        "models.Exclusive", null=True, default=None, on_delete=fields.SET_NULL, related_name=False
+    )
     output_attack_bonus = fields.IntField(null=True, default=None)
     output_health_bonus = fields.IntField(null=True, default=None)
     output_quantity = fields.IntField(default=1)
@@ -228,6 +231,9 @@ class ShopBundleItem(models.Model):
     )
     special: fields.ForeignKeyRelation["Special"] | None = fields.ForeignKeyField(
         "models.Special", null=True, default=None, on_delete=fields.SET_NULL, related_name=False
+    )
+    exclusive: fields.ForeignKeyRelation["Exclusive"] | None = fields.ForeignKeyField(
+        "models.Exclusive", null=True, default=None, on_delete=fields.SET_NULL, related_name=False
     )
     attack_bonus = fields.IntField(null=True, default=None)
     health_bonus = fields.IntField(null=True, default=None)

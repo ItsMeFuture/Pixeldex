@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from tortoise import fields, models
 
 if TYPE_CHECKING:
-    from ballsdex.core.models import Ball, BallInstance, Player, Special
+    from ballsdex.core.models import Ball, BallInstance, Player, Special, Exclusive
 
 
 class CraftingRecipe(models.Model):
@@ -28,6 +28,9 @@ class CraftingRecipe(models.Model):
         default=None,
         on_delete=fields.SET_NULL,
         description="Force a specific special on the output (optional)",
+    )
+    output_exclusive: fields.ForeignKeyRelation["Exclusive"] | None = fields.ForeignKeyField(
+        "models.Exclusive", null=True, default=None, on_delete=fields.SET_NULL, related_name=False
     )
     output_attack_bonus = fields.IntField(
         null=True,
@@ -79,6 +82,9 @@ class CraftingIngredient(models.Model):
         default=None,
         on_delete=fields.SET_NULL,
         description="Require a specific special on this ingredient (optional)",
+    )
+    exclusive: fields.ForeignKeyRelation["Exclusive"] | None = fields.ForeignKeyField(
+        "models.Exclusive", null=True, default=None, on_delete=fields.SET_NULL, related_name=False
     )
     quantity = fields.IntField(default=1, description="How many of this ball are required")
     require_star_level = fields.IntField(

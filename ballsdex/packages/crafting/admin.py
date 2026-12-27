@@ -7,8 +7,8 @@ from .models import CraftingIngredient, CraftingLog, CraftingRecipe
 class CraftingIngredientInline(admin.TabularInline):
     model = CraftingIngredient
     extra = 1
-    fields = ("ball", "quantity", "special", "require_star_level")
-    autocomplete_fields = ("ball", "special")
+    fields = ("ball", "quantity", "special", "exclusive", "require_star_level")
+    autocomplete_fields = ("ball", "special", "exclusive")
 
 
 class CraftingLogInline(admin.TabularInline):
@@ -27,6 +27,7 @@ class CraftingRecipeAdmin(admin.ModelAdmin):
         "name",
         "output_ball",
         "output_special",
+        "output_exclusive",
         "output_quantity",
         "output_star_level",
         "ingredient_count",
@@ -34,9 +35,9 @@ class CraftingRecipeAdmin(admin.ModelAdmin):
         "enabled",
         "created_at",
     )
-    list_filter = ("enabled", "output_special", "output_star_level")
+    list_filter = ("enabled", "output_special", "output_exclusive", "output_star_level")
     search_fields = ("name", "output_ball__country")
-    autocomplete_fields = ("output_ball", "output_special")
+    autocomplete_fields = ("output_ball", "output_special", "output_exclusive")
     readonly_fields = ("created_at",)
     inlines = (CraftingIngredientInline, CraftingLogInline)
 
@@ -48,6 +49,7 @@ class CraftingRecipeAdmin(admin.ModelAdmin):
             "fields": (
                 "output_ball",
                 "output_special",
+                "output_exclusive",
                 "output_quantity",
                 "output_star_level",
                 "output_attack_bonus",

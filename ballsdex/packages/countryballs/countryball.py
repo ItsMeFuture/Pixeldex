@@ -22,10 +22,12 @@ from ballsdex.core.models import (
     GuildConfig,
     Player,
     Special,
+    Exclusive,
     Trade,
     TradeObject,
     balls,
     specials,
+    exclusives,
     SpawnTip,
 )
 from ballsdex.core.utils.utils import can_mention
@@ -126,6 +128,7 @@ class BallSpawnView(LayoutView):
         self.caught = False
         self.ballinstance: BallInstance | None = None
         self.special: Special | None = None
+        self.exclusive: Exclusive | None = None
         self.atk_bonus: int | None = None
         self.hp_bonus: int | None = None
         self.og_id: int
@@ -230,6 +233,14 @@ class BallSpawnView(LayoutView):
             population=population + [None], weights=weights, k=1
         )[0]
         return special
+
+    def get_random_exclusive(self) -> Exclusive | None:
+        population = [x for x in exclusives.values() if x.rarity > 0]
+        if not population:
+            return None
+        common_weight = max(0, 1 - sum(x.rarity for x in population))
+        weights = [x.rarity for x in population] + [common_weight]
+        return random.choices(population=population + [None], weights=weights, k=1)[0]
 
     async def spawn(self, channel: discord.TextChannel) -> bool:
         def generate_random_name():
@@ -347,11 +358,13 @@ class BallSpawnView(LayoutView):
         special: Special | None = self.special
         if not special:
             special = self.get_random_special()
+        exclusive = self.exclusive or self.get_random_exclusive()
 
         ball = await BallInstance.create(
             ball=self.model,
             player=player,
             special=special,
+            exclusive=exclusive,
             attack_bonus=bonus_attack,
             health_bonus=bonus_health,
             server_id=guild.id if guild else None,
@@ -367,7 +380,7 @@ class BallSpawnView(LayoutView):
 
         log.log(
             logging.INFO if user.id in self.bot.catch_log else logging.DEBUG,
-            f"{user} caught {settings.collectible_name} {self.model}, {special=}",
+            f"{user} caught {settings.collectible_name} {self.model}, {special=}, {exclusive=}",
         )
         if isinstance(user, discord.Member) and user.guild.member_count:
             caught_balls.labels(
@@ -381,6 +394,8 @@ class BallSpawnView(LayoutView):
 
     def get_catch_message(self, ball: BallInstance, new_ball: bool, mention: str) -> str:
         text = ""
+        if ball.exclusivecard and ball.exclusivecard.catch_phrase:
+            text += f"*{ball.exclusivecard.catch_phrase}*\n"
         if ball.specialcard and ball.specialcard.catch_phrase:
             text += f"*{ball.specialcard.catch_phrase}*\n"
         if new_ball:

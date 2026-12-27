@@ -24,6 +24,9 @@ class CraftingRecipe(models.Model):
         related_name="+",
         help_text="Force a specific special on the output (optional)",
     )
+    output_exclusive = models.ForeignKey(
+        "bd_models.Exclusive", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     output_attack_bonus = models.IntegerField(
         null=True,
         blank=True,
@@ -80,6 +83,9 @@ class CraftingIngredient(models.Model):
         related_name="+",
         help_text="Require a specific special on this ingredient (optional)",
     )
+    exclusive = models.ForeignKey(
+        "bd_models.Exclusive", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     quantity = models.IntegerField(default=1)
     require_star_level = models.IntegerField(
         null=True,
@@ -89,7 +95,8 @@ class CraftingIngredient(models.Model):
 
     def __str__(self) -> str:
         special_str = f" ({self.special})" if self.special_id else ""
-        return f"{self.quantity}× {self.ball}{special_str}"
+        exclusive_str = f" ({self.exclusive})" if self.exclusive_id else ""
+        return f"{self.quantity}× {self.ball}{exclusive_str}{special_str}"
 
     class Meta:
         db_table = "crafting_ingredient"

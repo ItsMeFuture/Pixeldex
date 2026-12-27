@@ -29,6 +29,7 @@ from ballsdex.core.utils.transformers import (
     BallEnabledTransform,
     BallInstanceTransform,
     SpecialEnabledTransform,
+    ExclusiveEnabledTransform,
     TradeCommandType,
 )
 from ballsdex.core.utils.utils import can_mention, inventory_privacy, is_staff
@@ -203,7 +204,7 @@ class DonationRequest(View):
 class DuplicateType(enum.StrEnum):
     countryballs = settings.plural_collectible_name
     specials = "specials"
-
+    exclusives = "exclusives"
 
 class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
     """
@@ -223,6 +224,7 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
         reverse: bool = False,
         countryball: BallEnabledTransform | None = None,
         special: SpecialEnabledTransform | None = None,
+        exclusive: ExclusiveEnabledTransform | None = None,
         filter: FilteringChoices | None = None,
     ):
         """
@@ -240,6 +242,8 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
             Filter the list by a specific countryball.
         special: Special
             Filter the list by a specific special event.
+        exclusive: Exclusive
+            Filter the list by a specific exclusive.
         filter: FilteringChoices
             Filter the list by a specific filter.
         """
@@ -276,13 +280,15 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
             )
             return
 
-        query = BallInstance.filter(player=player).prefetch_related("ball", "special")
+        query = BallInstance.filter(player=player).prefetch_related("ball", "special", "exclusive")
         if filter:
             query = filter_balls(filter, query, interaction.guild_id)
         if countryball:
             query = query.filter(ball=countryball)
         if special:
             query = query.filter(special=special)
+        if exclusive:
+            query = query.filter(exclusive=exclusive)
         if sort:
             query = sort_balls(sort, query)
         else:
@@ -330,6 +336,7 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
         interaction: discord.Interaction["BallsDexBot"],
         user: discord.User | None = None,
         special: SpecialEnabledTransform | None = None,
+        exclusive: ExclusiveEnabledTransform | None = None,
         filter: FilteringChoices | None = None,
     ):
         """
@@ -341,6 +348,8 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
             The user whose collection you want to view, if not yours.
         special: Special
             The special you want to see the collection of
+        exclusive: Exclusive
+            Filter by a specific exclusive.
         filter: FilteringChoices
             Filter the list by a specific filter.
         """
@@ -382,6 +391,8 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
         filters = {"player__discord_id": user_obj.id, "ball__enabled": True}
         if special:
             filters["special"] = special
+        if exclusive:
+            filters["exclusive"] = exclusive
             bot_countryballs = {
                 x: y.emoji_id
                 for x, y in balls.items()
@@ -455,6 +466,8 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
         source = FieldPageSource(entries, per_page=5, inline=False, clear_description=False)
         special_str = f" ({special.name})" if special else ""
         original_catcher_string = " " + filter.value.replace("_", " ") + " " if filter else ""
+        if exclusive:
+            special_str += f" ({exclusive.name})"
         source.embed.description = (
             f"{settings.bot_name}{original_catcher_string}{special_str} progression: "
             f"**{round(len(owned_countryballs) / len(bot_countryballs) * 100, 1)}%**"
@@ -472,6 +485,7 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
         interaction: discord.Interaction["BallsDexBot"],
         countryball: BallInstanceTransform,
         special: SpecialEnabledTransform | None = None,
+        exclusive: ExclusiveEnabledTransform | None = None,
     ):
         """
         Display the card of a pixelball from your vault.
@@ -482,6 +496,8 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
             The countryball you want to inspect
         special: Special
             Filter the results of autocompletion to a special event. Ignored afterwards.
+        exclusive: Exclusive
+            Filter the results of autocompletion to an exclusive. Ignored afterwards.
         """
         if not countryball:
             return
@@ -578,6 +594,7 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
         interaction: discord.Interaction["BallsDexBot"],
         countryball: BallInstanceTransform,
         special: SpecialEnabledTransform | None = None,
+        exclusive: ExclusiveEnabledTransform | None = None,
     ):
         """
         Set favorite countryballs.
@@ -588,6 +605,8 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
             The countryball you want to set/unset as favorite
         special: Special
             Filter the results of autocompletion to a special event. Ignored afterwards.
+        exclusive: Exclusive
+            Filter the results of autocompletion to an exclusive. Ignored afterwards.
         """
         if not countryball:
             return
@@ -645,6 +664,7 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
         user: discord.User,
         countryball: BallInstanceTransform,
         special: SpecialEnabledTransform | None = None,
+        exclusive: ExclusiveEnabledTransform | None = None,
     ):
         """
         Gift a countryball to a user.
@@ -657,6 +677,8 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
             The countryball you're giving away
         special: Special
             Filter the results of autocompletion to a special event. Ignored afterwards.
+        exclusive: Exclusive
+            Filter the results of autocompletion to an exclusive. Ignored afterwards.
         """
         if not countryball:
             return
@@ -775,6 +797,7 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
         interaction: discord.Interaction["BallsDexBot"],
         countryball: BallEnabledTransform | None = None,
         special: SpecialEnabledTransform | None = None,
+        exclusive: ExclusiveEnabledTransform | None = None,
         current_server: bool = False,
     ):
         """
@@ -786,6 +809,8 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
             The countryball you want to count
         special: Special
             The special you want to count
+        exclusive: Exclusive
+            Filter by a specific exclusive
         current_server: bool
             Only count countryballs caught in the current server
         """
@@ -798,6 +823,8 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
             filters["ball"] = countryball
         if special:
             filters["special"] = special
+        if exclusive:
+            filters["exclusive"] = exclusive
         if current_server:
             filters["server_id"] = interaction.guild.id
         filters["player__discord_id"] = interaction.user.id
@@ -808,6 +835,8 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
         country = f"{countryball.country} " if countryball else ""
         plural = "s" if balls > 1 or balls == 0 else ""
         special_str = f"{special.name} " if special else ""
+        if exclusive:
+            special_str = f"{exclusive.name} {special_str}"
         guild = f" caught in {interaction.guild.name}" if current_server else ""
 
         await interaction.followup.send(
@@ -824,12 +853,12 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
         limit: int | None = None,
     ):
         """
-        Shows your most duplicated countryballs or specials.
+        Shows your most duplicated countryballs, specials or exclusives.
 
         Parameters
         ----------
         type: DuplicateType
-            Type of duplicate to check (countryballs or specials).
+            Type of duplicate to check (countryballs, specials or exclusives).
         limit: int | None
             The amount of countryballs to show, can only be used with `countryballs`.
         """
@@ -837,11 +866,16 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
 
         player, _ = await Player.get_or_create(discord_id=interaction.user.id)
         is_special = type == DuplicateType.specials
+        is_exclusive = type == DuplicateType.exclusives
         queryset = BallInstance.filter(player=player)
 
         if is_special:
             queryset = queryset.filter(special_id__isnull=False).prefetch_related("special")
             annotations = {"name": "special__name", "emoji": "special__emoji"}
+            apply_limit = False
+        elif is_exclusive:
+            queryset = queryset.filter(exclusive_id__isnull=False)
+            annotations = {"name": "exclusive__name", "emoji": "exclusive__emoji"}
             apply_limit = False
         else:
             queryset = queryset.filter(ball__tradeable=True)
@@ -868,14 +902,18 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
             {
                 "name": item[annotations["name"]],
                 "emoji": (
-                    self.bot.get_emoji(item[annotations["emoji"]]) or item[annotations["emoji"]]
+                    # custom emojis of exclusives are stored as a string of digits
+                    self.bot.get_emoji(int(item[annotations["emoji"]]))
+                    if is_exclusive and str(item[annotations["emoji"]]).isdigit()
+                    else self.bot.get_emoji(item[annotations["emoji"]])
+                    or item[annotations["emoji"]]
                 ),
                 "count": item["count"],
             }
             for item in results
         ]
 
-        source = DuplicateViewMenu(interaction, entries, is_special)
+        source = DuplicateViewMenu(interaction, entries, is_special, is_exclusive)
         await source.start(content=f"View your duplicate {type.value}.")
 
     @app_commands.command()
@@ -885,6 +923,7 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
         interaction: discord.Interaction["BallsDexBot"],
         user: discord.User,
         special: SpecialEnabledTransform | None = None,
+        exclusive: ExclusiveEnabledTransform | None = None,
     ):
         """
         Compare your countryballs with another user.
@@ -895,6 +934,8 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
             The user you want to compare with
         special: Special
             Filter the results of the comparison to a special event.
+        exclusive: Exclusive
+            Filter the results of the comparison to a specific exclusive.
         """
         await interaction.response.defer(thinking=True)
         if interaction.user == user:
@@ -947,6 +988,8 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
         queryset = BallInstance.filter(ball__enabled=True).distinct()
         if special:
             queryset = queryset.filter(special=special)
+        if exclusive:
+            queryset = queryset.filter(exclusive=exclusive)
         user1_balls = cast(
             list[int],
             await queryset.filter(player=player1).values_list("ball_id", flat=True),
@@ -1052,6 +1095,14 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
             specials = specials.filter(ball=countryball)
         counts_list = await query.values("player_id", "total", "traded", "specials")
         specials = await specials.values("special__name", "count")
+        owned = BallInstance.filter(player=player, exclusive_id__isnull=False)
+        if countryball:
+            owned = owned.filter(ball=countryball)
+        exclusive_counts = (
+            await owned.annotate(count=Count("id"))
+            .group_by("exclusive__name", "exclusive__emoji")
+            .values("exclusive__name", "exclusive__emoji", "count")
+        )
 
         if not counts_list:
             if countryball:
@@ -1078,6 +1129,14 @@ class Balls(commands.GroupCog, group_name=settings.players_group_cog_name):
         for special in sorted(specials, key=lambda x: x["count"], reverse=True):
             emoji = special_emojis.get(special["special__name"], "")
             desc += f"{emoji} {special['special__name']}: {special['count']:,}\n"
+
+        if exclusive_counts:
+            desc += "\n**Exclusives**:\n"
+            for row in exclusive_counts:
+                emoji = row["exclusive__emoji"] or ""
+                if emoji.isdigit():
+                    emoji = self.bot.get_emoji(int(emoji)) or "⚡"
+                desc += f"{emoji} {row['exclusive__name']}: {row['count']:,}\n"
 
         embed = discord.Embed(
             title=f"Supply of {countryball.country}" if countryball else "Total Supply",

@@ -89,10 +89,10 @@ def _collect_under_layers(ball_instance: "BallInstance") -> list[str]:
     ball = ball_instance.countryball
     layers: list[str] = []
 
-    # If special is active, it REPLACES the regime — only use special layers
-    if ball_instance.specialcard:
-        if getattr(ball_instance.specialcard, "layer_under", None):
-            layers.append(ball_instance.specialcard.layer_under)
+    # An exclusive, then a special, REPLACES the regime layers
+    if card := ball_instance.exclusivecard or ball_instance.specialcard:
+        if getattr(card, "layer_under", None):
+            layers.append(card.layer_under)
         return layers
 
     # No special — use regime layers
@@ -107,10 +107,10 @@ def _collect_over_layers(ball_instance: "BallInstance") -> list[str]:
     ball = ball_instance.countryball
     layers: list[str] = []
 
-    # If special is active, it REPLACES the regime — only use special layers
-    if ball_instance.specialcard:
-        if getattr(ball_instance.specialcard, "layer_over", None):
-            layers.append(ball_instance.specialcard.layer_over)
+    # An exclusive, then a special, REPLACES the regime layers
+    if card := ball_instance.exclusivecard or ball_instance.specialcard:
+        if getattr(card, "layer_over", None):
+            layers.append(card.layer_over)
         return layers
 
     # No special — use regime layers
@@ -212,11 +212,11 @@ def draw_card(
     special_credits = ""
     card_name = ball.cached_regime.name
 
-    if special_image := ball_instance.special_card:
-        card_name = getattr(ball_instance.specialcard, "name", card_name)
-        image_path = Path(media_path) / special_image.lstrip("/")
-        if ball_instance.specialcard and ball_instance.specialcard.credits:
-            special_credits = ball_instance.specialcard.credits
+    variant = ball_instance.exclusivecard or ball_instance.specialcard
+    if variant:
+        card_name = variant.name
+        image_path = Path(media_path) / (variant.background or ball.collection_card).lstrip("/")
+        special_credits = variant.credits or ""
     else:
         image_path = Path(media_path) / ball.cached_regime.background.lstrip("/")
 

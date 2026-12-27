@@ -119,7 +119,7 @@ async def _get_pool(section: ShopSection) -> list[ShopItem]:
     return list(
         await ShopItem.filter(section=section, enabled=True)
         .order_by("id")
-        .prefetch_related("output_ball", "output_special", "currency", "bundle_items", "bundle_items__ball", "bundle_items__special")
+        .prefetch_related("output_ball", "output_special", "output_exclusive", "currency", "bundle_items", "bundle_items__ball", "bundle_items__special", "bundle_items__exclusive")
     )
 
 
@@ -285,6 +285,8 @@ class BundleItemSelect(Select):
             name = f"{bi.quantity}× {bi.ball.country}"
             if bi.special:
                 name += f" ({bi.special.name})"
+            if bi.exclusive:
+                name += f" ({bi.exclusive.name})"
             options.append(discord.SelectOption(
                 label=name[:100],
                 value=str(idx),
@@ -324,6 +326,12 @@ class PreviewView(View):
             bi = self.bundle_items[self.selected_bundle_index]
             return bi.special if getattr(bi, 'special_id', None) else None
         return self.shop_item.output_special if self.shop_item.output_special_id else None
+
+    def _get_current_exclusive(self):
+        if self.selected_bundle_index is not None and self.bundle_items:
+            bi = self.bundle_items[self.selected_bundle_index]
+            return bi.exclusive if bi.exclusive_id else None
+        return self.shop_item.output_exclusive if self.shop_item.output_exclusive_id else None
 
     def _get_current_attack_bonus(self) -> int | None:
         if self.selected_bundle_index is not None and self.bundle_items:
@@ -423,6 +431,7 @@ class PreviewView(View):
                 ball=ball,
                 player=self.player,
                 special=self._get_current_special(),
+                exclusive=self._get_current_exclusive(),
                 attack_bonus=attack if attack is not None else 0,
                 health_bonus=health if health is not None else 0,
             )
@@ -606,6 +615,7 @@ async def _execute_purchase(
                         ball=bi.ball,
                         player=player,
                         special=bi.special if getattr(bi, 'special_id', None) else None,
+                        exclusive=bi.exclusive if bi.exclusive_id else None,
                         attack_bonus=atk,
                         health_bonus=hp,
                     )
@@ -627,6 +637,7 @@ async def _execute_purchase(
                     ball=item.output_ball,
                     player=player,
                     special=item.output_special if item.output_special_id else None,
+                    exclusive=item.output_exclusive if item.output_exclusive_id else None,
                     attack_bonus=atk,
                     health_bonus=hp,
                 )
@@ -685,7 +696,9 @@ class ItemBuySelect(Select):
                 desc += f" • x{it.output_quantity}"
             if it.output_special:
                 desc += f" • {it.output_special.name}"
-            
+            if it.output_exclusive:
+                desc += f" • {it.output_exclusive.name}"
+
             options.append(
                 discord.SelectOption(
                     label=name[:100],
@@ -822,7 +835,7 @@ class ShopView(View):
 
     async def open_purchase(self, interaction: discord.Interaction, item_id: int):
         item = await ShopItem.get_or_none(pk=item_id).prefetch_related(
-            "output_ball", "output_special", "currency", "section", "bundle_items", "bundle_items__ball", "bundle_items__special"
+            "output_ball", "output_special", "output_exclusive", "currency", "section", "bundle_items", "bundle_items__ball", "bundle_items__special", "bundle_items__exclusive"
         )
         if not item or not item.enabled:
             await interaction.response.send_message("That item is no longer available.", ephemeral=True)
@@ -1057,7 +1070,7 @@ class Shop(commands.Cog):
         await interaction.response.defer(thinking=True, ephemeral=ephemeral)
 
         shop_item = await ShopItem.get_or_none(pk=int(item)).prefetch_related(
-            "output_ball", "output_special", "currency", "section", "bundle_items", "bundle_items__ball", "bundle_items__special"
+            "output_ball", "output_special", "output_exclusive", "currency", "section", "bundle_items", "bundle_items__ball", "bundle_items__special", "bundle_items__exclusive"
         )
         if not shop_item or not shop_item.enabled:
             await interaction.followup.send("That item is not available.", ephemeral=ephemeral)
