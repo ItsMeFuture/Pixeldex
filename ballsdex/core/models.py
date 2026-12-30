@@ -131,6 +131,7 @@ class Exclusive(models.Model):
     emoji = fields.CharField(max_length=20, null=True)
     tradeable = fields.BooleanField(default=True)
     hidden = fields.BooleanField(default=False)
+    enabled = fields.BooleanField(default=True)
     credits = fields.CharField(max_length=64, null=True)
     layer_under = fields.CharField(max_length=200, null=True, default=None)
     layer_over = fields.CharField(max_length=200, null=True, default=None)

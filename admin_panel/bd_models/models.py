@@ -163,6 +163,9 @@ class Exclusive(models.Model):
     )
     tradeable = models.BooleanField(default=True)
     hidden = models.BooleanField(default=False, help_text="Hides it from user commands")
+    enabled = models.BooleanField(
+        default=True, help_text="If unchecked, it no longer appears on randomly rolled catches"
+    )
     credits = models.CharField(max_length=64, blank=True, null=True)
     layer_under = models.ImageField(max_length=200, blank=True, null=True)
     layer_over = models.ImageField(max_length=200, blank=True, null=True)

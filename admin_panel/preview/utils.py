@@ -6,10 +6,12 @@ from ballsdex.__main__ import init_tortoise
 from ballsdex.core.models import (
     Ball,
     Economy,
+    Exclusive,
     Regime,
     Special,
     balls,
     economies,
+    exclusives,
     regimes,
     specials,
 )
@@ -37,6 +39,9 @@ async def refresh_cache():
     for economy in await Economy.all():
         economies[economy.pk] = economy
 
-    specials.clear()
     for special in await Special.all():
         specials[special.pk] = special
+
+    exclusives.clear()
+    for exclusive in await Exclusive.all():
+        exclusives[exclusive.pk] = exclusive

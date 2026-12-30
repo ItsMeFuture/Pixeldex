@@ -235,7 +235,7 @@ class BallSpawnView(LayoutView):
         return special
 
     def get_random_exclusive(self) -> Exclusive | None:
-        population = [x for x in exclusives.values() if x.rarity > 0]
+        population = [x for x in exclusives.values() if x.enabled and x.rarity > 0]
         if not population:
             return None
         common_weight = max(0, 1 - sum(x.rarity for x in population))
