@@ -907,7 +907,7 @@ class Shop(commands.Cog):
     @app_commands.command(name="shop", description="Browse and buy items from the shop.")
     @app_commands.describe(ephemeral="Whether to hide the shop from others")
     async def shop(self, interaction: discord.Interaction["BallsDexBot"], ephemeral: bool = False):
-        await interaction.response.defer(thinking=True)
+        await interaction.response.defer(thinking=True, ephemeral=ephemeral)
 
         sections = await ShopSection.all().order_by("order")
         active_sections = [s for s in sections if await _is_section_active(s)]
